@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Napelem Rendszer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; }
+        
+        header { background: #2c3e50; color: white; padding: 1rem; }
+        nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+        nav a { color: white; text-decoration: none; padding: 0.5rem 0.85rem; border-radius: 4px; font-size: 0.95rem; }
+        nav a:hover { background: #34495e; }
+        nav a.active { background: #3498db; }
+        
+        main { padding: 2rem; max-width: 1200px; margin: 0 auto; }
+        .section { display: none; background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 2rem; }
+        .section.active { display: block; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #f8f9fa; font-weight: bold; }
+        
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        input, select, textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-family: inherit; }
+        textarea { resize: vertical; }
+        button { background: #3498db; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; margin-right: 0.25rem; margin-top: 0.25rem; }
+        button:hover { background: #2980b9; }
+        
+        .login-form { max-width: 400px; margin: 2rem auto; }
+        .dashboard-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+        .card { background: #f8f9fa; padding: 1rem; border-radius: 8px; border: 1px solid #e1e4e8; }
+        .status-new { color: #3498db; font-weight: bold; }
+        .status-draft { color: #f39c12; font-weight: bold; }
+        .status-wait { color: #e74c3c; font-weight: bold; }
+        .status-scheduled { color: #9b59b6; font-weight: bold; }
+        .status-inprogress { color: #2ecc71; font-weight: bold; }
+        .status-completed { color: #27ae60; font-weight: bold; }
+        .status-failed { color: #c0392b; font-weight: bold; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.55); z-index: 1000; }
+        .modal-content { background: white; margin: 3rem auto; padding: 2rem; border-radius: 8px; max-width: 800px; max-height: 80vh; overflow-y: auto; }
+        #route-visualization div { margin-bottom: 0.5rem; padding: 0.5rem; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Napelem Rendszer</h1>
+        <nav>
+            <a href="#login" class="nav-link active">Bejelentkezés</a>
+            <a href="#dashboard" class="nav-link">Vezérlőpult</a>
+            <a href="#projects" class="nav-link">Projektek</a>
+            <a href="#customers" class="nav-link">Ügyfelek</a>
+            <a href="#warehouse" class="nav-link">Raktár</a>
+            <a href="#users" class="nav-link">Felhasználók</a>
+            <a href="#components" class="nav-link">Alkatrészek</a>
+            <a href="#inventory" class="nav-link">Készlet</a>
+            <a href="#purchases" class="nav-link">Beszerzések</a>
+        </nav>
+    </header>
+
+    <main>
+        <!-- Bejelentkezés -->
+        <section id="login" class="section active">
+            <div class="login-form">
+                <h2>Bejelentkezés</h2>
+                <div class="form-group">
+                    <label>Felhasználónév:</label>
+                    <input type="text" id="username">
+                </div>
+                <div class="form-group">
+                    <label>Jelszó:</label>
+                    <input type="password" id="password">
+                </div>
+                <button onclick="login()">Bejelentkezés</button>
+            </div>
+        </section>
+
+        <!-- Vezérlőpult -->
+        <section id="dashboard" class="section">
+            <h2>Vezérlőpult</h2>
+            <div id="dashboard-content">
+                <p>Üdvözöljük a napelem rendszerben!</p>
+            </div>
+        </section>
+
+        <!-- Projektek -->
+        <section id="projects" class="section">
+            <h2>Projektek Kezelése</h2>
+            <button onclick="showAddProjectForm()">Új projekt</button>
+            
+            <div id="add-project-form" style="display: none; margin: 1rem 0; padding: 1rem; background: #f8f9fa; border-radius: 4px;">
+                <h3>Új projekt</h3>
+                <div class="form-group">
+                    <label>Ügyfél:</label>
+                    <select id="new-project-customer">
+                        <option value="">Válassz ügyfelet...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Helyszín:</label>
+                    <input type="text" id="new-project-location">
+                </div>
+                <div class="form-group">
+                    <label>Leírás:</label>
+                    <textarea id="new-project-description" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Becsült órák:</label>
+                    <input type="number" id="new-project-hours" step="0.5">
+                </div>
+                <div class="form-group">
+                    <label>Becsült költség:</label>
+                    <input type="number" id="new-project-cost" step="0.01">
+                </div>
+                <button onclick="addProject()">Mentés</button>
+                <button onclick="hideAddProjectForm()">Mégse</button>
+            </div>
+
+            <table id="projects-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Helyszín</th>
+                        <th>Ügyfél</th>
+                        <th>Státusz</th>
+                        <th>Becsült óra</th>
+                        <th>Költség</th>
+                        <th>Műveletek</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- Ügyfelek -->
+        <section id="customers" class="section">
+            <h2>Ügyfelek Kezelése</h2>
+            <button onclick="showAddCustomerForm()">Új ügyfél</button>
+            
+            <div id="add-customer-form" style="display: none; margin: 1rem 0; padding: 1rem; background: #f8f9fa; border-radius: 4px;">
+                <h3>Új ügyfél</h3>
+                <div class="form-group">
+                    <label>Név:</label>
+                    <input type="text" id="new-customer-name">
+                </div>
+                <div class="form-group">
+                    <label>E-mail:</label>
+                    <input type="email" id="new-customer-email">
+                </div>
+                <div class="form-group">
+                    <label>Telefon:</label>
+                    <input type="text" id="new-customer-phone">
+                </div>
+                <div class="form-group">
+                    <label>Cím:</label>
+                    <textarea id="new-customer-address" rows="3"></textarea>
+                </div>
+                <button onclick="addCustomer()">Mentés</button>
+                <button onclick="hideAddCustomerForm()">Mégse</button>
+            </div>
+
+            <table id="customers-table">
+                <thead>
+                    <tr>
+                        <th>Név</th>
+                        <th>E-mail</th>
+                        <th>Telefon</th>
+                        <th>Cím</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- Raktár -->
+        <section id="warehouse" class="section">
+            <h2>Raktár Kezelés</h2>
+            
+            <div class="dashboard-cards">
+                <div class="card">
+                    <h3>Raktár statisztikák</h3>
+                    <div id="warehouse-stats">
+                        <p>Válassz statisztikát a frissítéshez.</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>Gyors műveletek</h3>
+                    <button onclick="loadMissingComponents()">Hiányzó alkatrészek</button>
+                    <button onclick="loadActiveProjects()">Aktív projektek</button>
+                </div>
+            </div>
+
+            <div id="missing-components-section" style="display: none; margin-top: 2rem;">
+                <h3>Hiányzó alkatrészek</h3>
+                <table id="missing-components-table">
+                    <thead>
+                        <tr>
+                            <th>Alkatrész</th>
+                            <th>Jelenlegi készlet</th>
+                            <th>Szükséges összesen</th>
+                            <th>Hiányzó mennyiség</th>
+                            <th>Művelet</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div id="active-projects-section" style="display: none; margin-top: 2rem;">
+                <h3>Aktív projektek</h3>
+                <div id="active-projects-list"></div>
+            </div>
+
+            <div id="route-planning-section" style="display: none; margin-top: 2rem;">
+                <h3>Útvonal tervezés</h3>
+                <div id="route-instructions"></div>
+                <div id="route-visualization" style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 4px;"></div>
+            </div>
+        </section>
+
+        <!-- Felhasználók -->
+        <section id="users" class="section">
+            <h2>Felhasználók Kezelése</h2>
+            <button onclick="showAddUserForm()">Új felhasználó</button>
+            
+            <div id="add-user-form" style="display: none; margin: 1rem 0; padding: 1rem; background: #f8f9fa; border-radius: 4px;">
+                <h3>Új felhasználó</h3>
+                <div class="form-group">
+                    <label>Teljes név:</label>
+                    <input type="text" id="new-user-name">
+                </div>
+                <div class="form-group">
+                    <label>Felhasználónév:</label>
+                    <input type="text" id="new-user-username">
+                </div>
+                <div class="form-group">
+                    <label>E-mail:</label>
+                    <input type="email" id="new-user-email">
+                </div>
+                <div class="form-group">
+                    <label>Szerepkör:</label>
+                    <select id="new-user-role">
+                        <option value="admin">Admin</option>
+                        <option value="specialist">Szakember</option>
+                        <option value="warehouse_manager">Raktárvezető</option>
+                        <option value="warehouse_worker">Raktáros</option>
+                    </select>
+                </div>
+                <button onclick="addUser()">Mentés</button>
+                <button onclick="hideAddUserForm()">Mégse</button>
+            </div>
+
+            <table id="users-table">
+                <thead>
+                    <tr>
+                        <th>Név</th>
+                        <th>Felhasználónév</th>
+                        <th>E-mail</th>
+                        <th>Szerepkör</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- Alkatrészek -->
+        <section id="components" class="section">
+            <h2>Alkatrészek Kezelése</h2>
+            <button onclick="showAddComponentForm()">Új alkatrész</button>
+            
+            <div id="add-component-form" style="display: none; margin: 1rem 0; padding: 1rem; background: #f8f9fa; border-radius: 4px;">
+                <h3>Új alkatrész</h3>
+                <div class="form-group">
+                    <label>Név:</label>
+                    <input type="text" id="new-component-name">
+                </div>
+                <div class="form-group">
+                    <label>Kategória:</label>
+                    <select id="new-component-category">
+                        <option value="1">Napelem</option>
+                        <option value="2">Inverter</option>
+                        <option value="3">Konzol</option>
+                        <option value="4">Kábel</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Egységár:</label>
+                    <input type="number" id="new-component-price" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Max. darab polcon:</label>
+                    <input type="number" id="new-component-max">
+                </div>
+                <button onclick="addComponent()">Mentés</button>
+                <button onclick="hideAddComponentForm()">Mégse</button>
+            </div>
+
+            <table id="components-table">
+                <thead>
+                    <tr>
+                        <th>Név</th>
+                        <th>Kategória</th>
+                        <th>Egységár</th>
+                        <th>Max. polcon</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- Készlet -->
+        <section id="inventory" class="section">
+            <h2>Raktári Készlet</h2>
+            <table id="inventory-table">
+                <thead>
+                    <tr>
+                        <th>Alkatrész</th>
+                        <th>Polc kód</th>
+                        <th>Mennyiség</th>
+                        <th>Max. kapacitás</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- Beszerzések -->
+        <section id="purchases" class="section">
+            <h2>Beszerzések</h2>
+            <button onclick="showAddPurchaseForm()">Új beszerzés</button>
+            
+            <div id="add-purchase-form" style="display: none; margin: 1rem 0; padding: 1rem; background: #f8f9fa; border-radius: 4px;">
+                <h3>Új beszerzés</h3>
+                <div class="form-group">
+                    <label>Alkatrész:</label>
+                    <select id="new-purchase-component">
+                        <option value="">Válassz alkatrészt...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Mennyiség:</label>
+                    <input type="number" id="new-purchase-quantity">
+                </div>
+                <div class="form-group">
+                    <label>Egységár:</label>
+                    <input type="number" id="new-purchase-price" step="0.01">
+                </div>
+                <button onclick="addPurchase()">Mentés</button>
+                <button onclick="hideAddPurchaseForm()">Mégse</button>
+            </div>
+
+            <table id="purchases-table">
+                <thead>
+                    <tr>
+                        <th>Alkatrész</th>
+                        <th>Mennyiség</th>
+                        <th>Egységár</th>
+                        <th>Rendelés dátuma</th>
+                        <th>Átvétel dátuma</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+    </main>
+
+    <!-- Projekt alkatrészek modal -->
+    <div id="project-components-modal" class="modal">
+        <div class="modal-content">
+            <h3>Projekt alkatrészek</h3>
+            <div id="project-components-list"></div>
+            <button onclick="hideProjectComponents()" style="margin-top: 1rem;">Bezárás</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        
+        // Navigáció
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = link.getAttribute('href').substring(1);
+                
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                
+                link.classList.add('active');
+                document.getElementById(target).classList.add('active');
+                
+                if (target === 'users') loadUsers();
+                if (target === 'components') loadComponents();
+                if (target === 'inventory') loadInventory();
+                if (target === 'projects') loadProjects();
+                if (target === 'customers') loadCustomers();
+                if (target === 'purchases') loadPurchases();
+                if (target === 'warehouse') loadWarehouseStats();
+            });
+        });
+
+        // Bejelentkezés (egyszerűsített)
+        function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            localStorage.setItem('currentUser', username);
+            localStorage.setItem('userRole', 'admin');
+            
+            document.querySelector('[href="#login"]').classList.remove('active');
+            document.querySelector('[href="#dashboard"]').classList.add('active');
+            document.getElementById('login').classList.remove('active');
+            document.getElementById('dashboard').classList.add('active');
+        }
+
+        // Felhasználók
+        async function loadUsers() {
+            try {
+                const response = await fetch(`${API_BASE}/users`);
+                const users = await response.json();
+                
+                const tbody = document.querySelector('#users-table tbody');
+                tbody.innerHTML = '';
+                
+                users.forEach(user => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${user.full_name}</td>
+                        <td>${user.username}</td>
+                        <td>${user.email}</td>
+                        <td>${user.role}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Hiba a felhasználók betöltésekor:', error);
+            }
+        }
+
+        function showAddUserForm() {
+            document.getElementById('add-user-form').style.display = 'block';
+        }
+
+        function hideAddUserForm() {
+            document.getElementById('add-user-form').style.display = 'none';
+        }
+
+        async function addUser() {
+            const userData = {
+                username: document.getElementById('new-user-username').value,
+                full_name: document.getElementById('new-user-name').value,
+                email: document.getElementById('new-user-email').value,
+                role: document.getElementById('new-user-role').value
+            };
+
+            try {
+                await fetch(`${API_BASE}/users`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(userData)
+                });
+                
+                hideAddUserForm();
+                loadUsers();
+                document.getElementById('new-user-username').value = '';
+                document.getElementById('new-user-name').value = '';
+                document.getElementById('new-user-email').value = '';
+            } catch (error) {
+                console.error('Hiba a felhasználó hozzáadásakor:', error);
+            }
+        }
+
+        // Projektek
+        async function loadProjects() {
+            try {
+                const response = await fetch(`${API_BASE}/projects`);
+                const projects = await response.json();
+                
+                const tbody = document.querySelector('#projects-table tbody');
+                tbody.innerHTML = '';
+                
+                projects.forEach(project => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${project.project_id}</td>
+                        <td>${project.location}</td>
+                        <td>${project.customer_name}</td>
+                        <td><span class="status-${(project.status || 'new').toLowerCase()}">${project.status || 'New'}</span></td>
+                        <td>${project.estimated_hours || 0} h</td>
+                        <td>${project.total_cost || 0} Ft</td>
+                        <td>
+                            <button onclick="viewProjectComponents(${project.project_id})">Alkatrészek</button>
+                            <button onclick="updateProjectStatus(${project.project_id}, 'InProgress')">Indítás</button>
+                            <button onclick="reserveComponents(${project.project_id})">Foglalás</button>
+                            <button onclick="requestOptimalRoute(${project.project_id})">Útvonal</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Hiba a projektek betöltésekor:', error);
+            }
+        }
+
+        async function showAddProjectForm() {
+            await loadCustomersForSelect();
+            document.getElementById('add-project-form').style.display = 'block';
+        }
+
+        function hideAddProjectForm() {
+            document.getElementById('add-project-form').style.display = 'none';
+        }
+
+        async function loadCustomersForSelect() {
+            const select = document.getElementById('new-project-customer');
+            select.innerHTML = '<option value="">Válassz ügyfelet...</option>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/customers`);
+                const customers = await response.json();
+                
+                customers.forEach(customer => {
+                    const option = document.createElement('option');
+                    option.value = customer.customer_id;
+                    option.textContent = customer.name;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Hiba az ügyfelek betöltésekor:', error);
+            }
+        }
+
+        async function addProject() {
+            const projectData = {
+                customer_id: parseInt(document.getElementById('new-project-customer').value),
+                specialist_id: 1,
+                location: document.getElementById('new-project-location').value,
+                description: document.getElementById('new-project-description').value,
+                estimated_hours: parseFloat(document.getElementById('new-project-hours').value || 0),
+                total_cost: parseFloat(document.getElementById('new-project-cost').value || 0)
+            };
+
+            try {
+                await fetch(`${API_BASE}/projects`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(projectData)
+                });
+                
+                hideAddProjectForm();
+                loadProjects();
+                document.getElementById('new-project-location').value = '';
+                document.getElementById('new-project-description').value = '';
+                document.getElementById('new-project-hours').value = '';
+                document.getElementById('new-project-cost').value = '';
+            } catch (error) {
+                console.error('Hiba a projekt hozzáadásakor:', error);
+            }
+        }
+
+        async function viewProjectComponents(projectId) {
+            try {
+                const response = await fetch(`${API_BASE}/project-components/${projectId}`);
+                const components = await response.json();
+                
+                const listDiv = document.getElementById('project-components-list');
+                listDiv.innerHTML = '';
+                
+                if (components.length === 0) {
+                    listDiv.innerHTML = '<p>Nincsenek alkatrészek ehhez a projekthez.</p>';
+                } else {
+                    const table = document.createElement('table');
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Alkatrész</th>
+                                <th>Mennyiség</th>
+                                <th>Státusz</th>
+                                <th>Egységár</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    `;
+                    const tbody = table.querySelector('tbody');
+                    components.forEach(comp => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${comp.name}</td>
+                            <td>${comp.quantity_needed}</td>
+                            <td>${comp.status}</td>
+                            <td>${comp.unit_price} Ft</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                    listDiv.appendChild(table);
+                }
+                
+                document.getElementById('project-components-modal').style.display = 'block';
+            } catch (error) {
+                console.error('Hiba a projekt alkatrészek betöltésekor:', error);
+            }
+        }
+
+        function hideProjectComponents() {
+            document.getElementById('project-components-modal').style.display = 'none';
+        }
+
+        async function updateProjectStatus(projectId, newStatus) {
+            try {
+                await fetch(`${API_BASE}/projects/${projectId}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus, notes: `Frissítve: ${new Date().toLocaleString('hu-HU')}` })
+                });
+                loadProjects();
+            } catch (error) {
+                console.error('Hiba a projekt státusz frissítésekor:', error);
+            }
+        }
+
+        async function reserveComponents(projectId) {
+            try {
+                await fetch(`${API_BASE}/projects/${projectId}/reserve-components`, { method: 'POST' });
+                alert('Alkatrészek foglalása megtörtént.');
+                loadProjects();
+            } catch (error) {
+                console.error('Hiba a foglaláskor:', error);
+            }
+        }
+
+        async function requestOptimalRoute(projectId) {
+            try {
+                const response = await fetch(`${API_BASE}/projects/${projectId}/optimal-route`);
+                const route = await response.json();
+                
+                const section = document.getElementById('route-planning-section');
+                const instructions = document.getElementById('route-instructions');
+                const visualization = document.getElementById('route-visualization');
+                
+                if (route.length === 0) {
+                    instructions.innerHTML = '<p>Nincsenek aktív foglalások ehhez a projekthez.</p>';
+                    visualization.innerHTML = '';
+                } else {
+                    instructions.innerHTML = `<p>${route.length} állomás bejárása szükséges.</p>`;
+                    visualization.innerHTML = '';
+                    route.forEach(point => {
+                        const step = document.createElement('div');
+                        step.innerHTML = `
+                            <strong>${point.shelf_code}</strong> - ${point.component_name} (${point.quantity} db)
+                            <br>Sor: ${point.row}, Oszlop: ${point.col}, Szint: ${point.level}
+                        `;
+                        visualization.appendChild(step);
+                    });
+                }
+                
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                document.querySelector('[href="#warehouse"]').classList.add('active');
+                document.getElementById('warehouse').classList.add('active');
+                section.style.display = 'block';
+            } catch (error) {
+                console.error('Hiba az útvonal lekérésekor:', error);
+            }
+        }
+
+        async function releaseComponents(projectId) {
+            try {
+                await fetch(`${API_BASE}/projects/${projectId}/release-components`, { method: 'POST' });
+                alert('Foglalások feloldva.');
+                loadActiveProjects();
+                loadProjects();
+            } catch (error) {
+                console.error('Hiba a foglalások feloldásakor:', error);
+            }
+        }
+
+        // Ügyfelek
+        async function loadCustomers() {
+            try {
+                const response = await fetch(`${API_BASE}/customers`);
+                const customers = await response.json();
+                
+                const tbody = document.querySelector('#customers-table tbody');
+                tbody.innerHTML = '';
+                
+                customers.forEach(customer => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${customer.name}</td>
+                        <td>${customer.email}</td>
+                        <td>${customer.phone}</td>
+                        <td>${customer.address}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Hiba az ügyfelek betöltésekor:', error);
+            }
+        }
+
+        function showAddCustomerForm() {
+            document.getElementById('add-customer-form').style.display = 'block';
+        }
+
+        function hideAddCustomerForm() {
+            document.getElementById('add-customer-form').style.display = 'none';
+        }
+
+        async function addCustomer() {
+            const customerData = {
+                name: document.getElementById('new-customer-name').value,
+                email: document.getElementById('new-customer-email').value,
+                phone: document.getElementById('new-customer-phone').value,
+                address: document.getElementById('new-customer-address').value
+            };
+
+            try {
+                await fetch(`${API_BASE}/customers`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(customerData)
+                });
+                
+                hideAddCustomerForm();
+                loadCustomers();
+                document.getElementById('new-customer-name').value = '';
+                document.getElementById('new-customer-email').value = '';
+                document.getElementById('new-customer-phone').value = '';
+                document.getElementById('new-customer-address').value = '';
+            } catch (error) {
+                console.error('Hiba az ügyfél hozzáadásakor:', error);
+            }
+        }
+
+        // Alkatrészek
+        async function loadComponents() {
+            try {
+                const response = await fetch(`${API_BASE}/components`);
+                const components = await response.json();
+                
+                const tbody = document.querySelector('#components-table tbody');
+                tbody.innerHTML = '';
+                
+                components.forEach(component => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${component.name}</td>
+                        <td>${component.category}</td>
+                        <td>${component.unit_price} Ft</td>
+                        <td>${component.max_per_shelf} db</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Hiba az alkatrészek betöltésekor:', error);
+            }
+        }
+
+        function showAddComponentForm() {
+            document.getElementById('add-component-form').style.display = 'block';
+        }
+
+        function hideAddComponentForm() {
+            document.getElementById('add-component-form').style.display = 'none';
+        }
+
+        async function addComponent() {
+            const componentData = {
+                name: document.getElementById('new-component-name').value,
+                category_id: parseInt(document.getElementById('new-component-category').value),
+                unit_price: parseFloat(document.getElementById('new-component-price').value),
+                max_per_shelf: parseInt(document.getElementById('new-component-max').value)
+            };
+
+            try {
+                await fetch(`${API_BASE}/components`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(componentData)
+                });
+                
+                hideAddComponentForm();
+                loadComponents();
+                document.getElementById('new-component-name').value = '';
+                document.getElementById('new-component-price').value = '';
+                document.getElementById('new-component-max').value = '';
+            } catch (error) {
+                console.error('Hiba az alkatrész hozzáadásakor:', error);
+            }
+        }
+
+        // Készlet
+        async function loadInventory() {
+            try {
+                const response = await fetch(`${API_BASE}/inventory`);
+                const inventory = await response.json();
+                
+                const tbody = document.querySelector('#inventory-table tbody');
+                tbody.innerHTML = '';
+                
+                inventory.forEach(item => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${item.component_name}</td>
+                        <td>${item.shelf_code}</td>
+                        <td>${item.quantity}</td>
+                        <td>${item.max_per_shelf} db</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Hiba a készlet betöltésekor:', error);
+            }
+        }
+
+        // Beszerzések
+        async function loadPurchases() {
+            try {
+                const response = await fetch(`${API_BASE}/purchases`);
+                const purchases = await response.json();
+                
+                const tbody = document.querySelector('#purchases-table tbody');
+                tbody.innerHTML = '';
+                
+                purchases.forEach(purchase => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${purchase.component_name}</td>
+                        <td>${purchase.quantity_ordered}</td>
+                        <td>${purchase.unit_price} Ft</td>
+                        <td>${new Date(purchase.ordered_at).toLocaleDateString('hu-HU')}</td>
+                        <td>${purchase.received_at ? new Date(purchase.received_at).toLocaleDateString('hu-HU') : 'Függőben'}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Hiba a beszerzések betöltésekor:', error);
+            }
+        }
+
+        async function showAddPurchaseForm() {
+            await loadComponentsForSelect('new-purchase-component');
+            document.getElementById('add-purchase-form').style.display = 'block';
+        }
+
+        function hideAddPurchaseForm() {
+            document.getElementById('add-purchase-form').style.display = 'none';
+        }
+
+        async function loadComponentsForSelect(selectId) {
+            const select = document.getElementById(selectId);
+            select.innerHTML = '<option value="">Válassz alkatrészt...</option>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/components`);
+                const components = await response.json();
+                
+                components.forEach(component => {
+                    const option = document.createElement('option');
+                    option.value = component.component_id;
+                    option.textContent = component.name;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Hiba az alkatrészek betöltésekor:', error);
+            }
+        }
+
+        async function addPurchase() {
+            const purchaseData = {
+                component_id: parseInt(document.getElementById('new-purchase-component').value),
+                quantity_ordered: parseInt(document.getElementById('new-purchase-quantity').value),
+                unit_price: parseFloat(document.getElementById('new-purchase-price').value)
+            };
+
+            try {
+                await fetch(`${API_BASE}/purchases`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(purchaseData)
+                });
+                
+                hideAddPurchaseForm();
+                loadPurchases();
+                document.getElementById('new-purchase-quantity').value = '';
+                document.getElementById('new-purchase-price').value = '';
+            } catch (error) {
+                console.error('Hiba a beszerzés hozzáadásakor:', error);
+            }
+        }
+
+        // Raktár funkciók
+        async function loadWarehouseStats() {
+            try {
+                const response = await fetch(`${API_BASE}/warehouse/stats`);
+                const stats = await response.json();
+                
+                const container = document.getElementById('warehouse-stats');
+                container.innerHTML = `
+                    <p><strong>Alkatrészek száma:</strong> ${stats.total_components}</p>
+                    <p><strong>Összes készlet:</strong> ${stats.total_inventory} db</p>
+                    <p><strong>Üres polcok:</strong> ${stats.empty_shelves}</p>
+                    <p><strong>Aktív projektek:</strong> ${stats.active_projects}</p>
+                `;
+            } catch (error) {
+                console.error('Hiba a statisztikák betöltésekor:', error);
+            }
+        }
+
+        async function loadMissingComponents() {
+            try {
+                const response = await fetch(`${API_BASE}/missing-components`);
+                const missing = await response.json();
+                
+                const section = document.getElementById('missing-components-section');
+                const tbody = document.querySelector('#missing-components-table tbody');
+                tbody.innerHTML = '';
+                
+                missing.forEach(item => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${item.name}</td>
+                        <td>${item.current_stock}</td>
+                        <td>${item.needed_total}</td>
+                        <td>${item.missing_quantity}</td>
+                        <td><button onclick="showAddPurchaseForm()">Beszerzés indítása</button></td>
+                    `;
+                    tbody.appendChild(row);
+                });
+                
+                section.style.display = 'block';
+            } catch (error) {
+                console.error('Hiba a hiányzó alkatrészek betöltésekor:', error);
+            }
+        }
+
+        async function loadActiveProjects() {
+            try {
+                const response = await fetch(`${API_BASE}/projects`);
+                const projects = await response.json();
+                const active = projects.filter(p => {
+                    const status = (p.status || '').toLowerCase();
+                    return ['inprogress', 'new', 'scheduled', 'wait'].includes(status);
+                });
+                
+                const section = document.getElementById('active-projects-section');
+                const list = document.getElementById('active-projects-list');
+                list.innerHTML = '';
+                
+                if (active.length === 0) {
+                    list.innerHTML = '<p>Nincsenek aktív projektek.</p>';
+                } else {
+                    active.forEach(project => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = `
+                            <strong>#${project.project_id} - ${project.location}</strong><br>
+                            Ügyfél: ${project.customer_name}<br>
+                            Státusz: <span class="status-${(project.status || 'new').toLowerCase()}">${project.status || 'New'}</span><br>
+                            <div style="margin-top:0.5rem;">
+                                <button onclick="reserveComponents(${project.project_id})">Foglalás</button>
+                                <button onclick="requestOptimalRoute(${project.project_id})">Útvonal</button>
+                                <button onclick="releaseComponents(${project.project_id})">Kiadás</button>
+                            </div>
+                        `;
+                        list.appendChild(card);
+                    });
+                }
+                
+                section.style.display = 'block';
+            } catch (error) {
+                console.error('Hiba az aktív projektek betöltésekor:', error);
+            }
+        }
+    </script>
+</body>
+</html>
+
